@@ -15,9 +15,9 @@ How it fetches
   1. Substack's archive API, newest first, stopping as soon as a page contains
      only posts we already know (so a weekly check is 1-2 requests per site,
      not ~100, which kept tripping Substack's rate limit / 403 bot wall).
-  2. If the API is blocked (403/429 after retries), fall back to the public
-     RSS feed, which carries the latest ~20 posts.  Posts found via RSS are
-     matched by canonical URL.
+  2. If the API fails for any reason (blocked, or changed by Substack), fall
+     back to the public RSS feed, which carries the latest ~20 posts.  Posts
+     found via RSS are matched by canonical URL.
   3. A publication that cannot be reached at all is reported on stderr and
      the script exits 2 after printing what it could find.
 """
@@ -149,8 +149,8 @@ def find_new(name, base, known, full=False):
     try:
         live = fetch_api(base, known_ids, full=full)
         source = "api"
-    except Blocked as e:
-        print(f"warning: {name}: archive API blocked ({e}); falling back to RSS", file=sys.stderr)
+    except Exception as e:  # noqa: BLE001 - the API is unofficial and can change without notice
+        print(f"warning: {name}: archive API failed ({e}); falling back to RSS", file=sys.stderr)
         live = fetch_rss(base)
         source = "rss"
     fresh = [p for p in live if (p["id"] is None or p["id"] not in known_ids) and p["url"] not in known_urls]
