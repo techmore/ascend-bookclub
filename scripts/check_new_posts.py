@@ -25,6 +25,7 @@ import json
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
@@ -92,18 +93,20 @@ def normalise(p):
 def fetch_api(base, known_ids, full=False):
     """Newest-first pages; stop when a whole page is already known (unless full)."""
     posts = []
-    offset = 0
+    query = {"limit": PAGE}
     while True:
-        batch = get_json(f"{base}/api/v1/archive?limit={PAGE}&offset={offset}")
+        # Substack pages by cursor; it answers any ?offset= with HTTP 400.
+        data = get_json(f"{base}/api/v1/archive?{urllib.parse.urlencode(query)}")
+        batch = data["posts"]
         if not batch:
             break
         page = [normalise(p) for p in batch]
         posts.extend(page)
         if not full and all(p["id"] in known_ids for p in page):
             break
-        if len(batch) < PAGE:
+        if not data.get("nextCursor"):
             break
-        offset += PAGE
+        query["cursor"] = data["nextCursor"]
         time.sleep(0.6)  # be polite to the API
     return posts
 
